@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Course Feedback &amp; Live Dashboard</title>
+<meta name="claude:search" content="A single-page course feedback form with a live results dashboard. Participants give a 1-5 star rating, their name, mobile number and a short comment, then watch the average rating, rating distribution and a newest-first comments feed update on the same page. Styled as a clean survey form with summary tiles, horizontal bar chart and comment cards.">
+<style>
+:root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#f4f5fb;--card:#fff;--accent:#4f46e5;--accent-d:#4338ca;--star:#f59e0b;--bad:#b91c1c;--ok:#047857}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:20px 14px 56px}
+h1{font-size:1.6rem;line-height:1.2;margin:8px 0 4px}
+h2{font-size:1.15rem;margin:0 0 12px}
+.sub{color:var(--muted);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.field{margin-bottom:16px;min-width:0}
+label,.lbl{display:block;font-weight:600;margin-bottom:6px;font-size:.95rem}
+input[type=text],input[type=tel],textarea{width:100%;font:inherit;color:inherit;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff}
+textarea{min-height:104px;resize:vertical}
+input:focus,textarea:focus,.star-btn:focus-visible,button:focus-visible,.chip:focus-visible{outline:3px solid #c7d2fe;outline-offset:1px;border-color:var(--accent)}
+.invalid{border-color:var(--bad)!important}
+.err{color:var(--bad);font-size:.85rem;margin-top:5px;min-height:0}
+.err:empty{display:none}
+.hint{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:.8rem;margin-top:4px}
+.stars{display:inline-flex;gap:2px}
+.star-btn{background:none;border:0;padding:4px;cursor:pointer;line-height:0;border-radius:8px}
+.star-btn svg{width:38px;height:38px;display:block}
+.star{fill:#e5e7eb;stroke:#d1d5db;stroke-width:.6;transition:fill .08s}
+.star-btn.on .star{fill:var(--star);stroke:#d97706}
+.rate-text{margin-left:10px;color:var(--muted);font-size:.9rem;vertical-align:middle}
+.notice{font-size:.85rem;color:var(--muted);background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:2px 0 14px}
+.submit{width:100%;padding:12px 16px;font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px}
+.submit:hover:not(:disabled){background:var(--accent-d)}
+.submit:disabled{background:#c7cbe0;cursor:not-allowed}
+.spin{width:16px;height:16px;border:2px solid rgba(255,255,255,.5);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;display:none}
+.busy .spin{display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.status{margin-top:12px;padding:10px 12px;border-radius:10px;font-size:.95rem;display:none}
+.status.ok{display:block;background:#ecfdf5;color:var(--ok);border:1px solid #a7f3d0}
+.status.bad{display:block;background:#fef2f2;color:var(--bad);border:1px solid #fecaca}
+.banner{display:none;margin-bottom:14px;padding:10px 12px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:.9rem}
+.dash-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:30px 0 12px}
+.dash-head h2{margin:0;font-size:1.3rem}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;background:#9ca3af}
+.live.on .dot{background:#10b981;animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.tile .k{color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}
+.tile .v{font-size:2rem;font-weight:700;line-height:1.2}
+.tile .v small{font-size:1rem;color:var(--muted);font-weight:500}
+.dist{display:grid;gap:8px}
+.drow{display:grid;grid-template-columns:34px 1fr 74px;align-items:center;gap:10px;font-size:.88rem}
+.bar{height:12px;background:#eef0f6;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--star);border-radius:99px;transition:width .4s}
+.drow span:last-child{color:var(--muted);text-align:right;white-space:nowrap}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 12px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 12px;font:inherit;font-size:.85rem;cursor:pointer;color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.feed{display:grid;gap:10px}
+.fb{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff}
+.fb.fresh{animation:fresh 6s ease-out}
+@keyframes fresh{0%{background:#fef3c7;border-color:#f59e0b}100%{background:#fff;border-color:var(--line)}}
+.fb-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:4px}
+.mini{display:inline-flex}
+.mini svg{width:16px;height:16px}
+.mini .star{fill:#e5e7eb;stroke:none}
+.mini .on .star{fill:var(--star)}
+.fb-name{font-weight:600;overflow-wrap:anywhere}
+.fb-time{color:var(--muted);font-size:.8rem;margin-left:auto}
+.fb-text{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.fb-phone{margin-top:6px;font-size:.78rem;color:#6d28d9;background:#f5f3ff;border-radius:6px;display:inline-block;padding:2px 8px}
+.empty{text-align:center;color:var(--muted);padding:28px 10px;border:1px dashed #cbd5e1;border-radius:12px;background:#fff}
+.more{display:block;margin:14px auto 0;padding:9px 22px;font:inherit;font-weight:600;border:1px solid var(--accent);color:var(--accent);background:#fff;border-radius:10px;cursor:pointer}
+.more:hover{background:#eef2ff}
+@media (max-width:420px){.star-btn svg{width:34px;height:34px}.tile .v{font-size:1.7rem}.card{padding:14px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Course feedback</h1>
+  <p class="sub">Rate the course and tell us how it's going. It takes under a minute, and the results below update live.</p>
+  <div class="banner" id="banner"></div>
+
+  <form class="card" id="form" novalidate>
+    <h2>Share your feedback</h2>
+
+    <div class="field">
+      <span class="lbl" id="rate-lbl">Your rating <span aria-hidden="true">*</span></span>
+      <div class="stars" id="stars" role="radiogroup" aria-labelledby="rate-lbl" aria-required="true"></div><span class="rate-text" id="rate-text"></span>
+      <div class="err" id="err-rating" role="alert"></div>
+    </div>
+
+    <div class="field">
+      <label for="name">Name <span aria-hidden="true">*</span></label>
+      <input type="text" id="name" maxlength="80" autocomplete="name" aria-describedby="err-name">
+      <div class="err" id="err-name"></div>
+    </div>
+
+    <div class="field">
+      <label for="mobile">Mobile number <span aria-hidden="true">*</span></label>
+      <input type="tel" id="mobile" inputmode="tel" maxlength="17" autocomplete="tel" placeholder="e.g. 98765 43210" aria-describedby="err-mobile">
+      <div class="err" id="err-mobile"></div>
+    </div>
+
+    <div class="field">
+      <label for="comment">Short feedback <span aria-hidden="true">*</span></label>
+      <textarea id="comment" maxlength="300" aria-describedby="err-comment count"></textarea>
+      <div class="hint"><span>10–300 characters</span><span id="count">0 / 300</span></div>
+      <div class="err" id="err-comment"></div>
+    </div>
+
+    <p class="notice">Your name and comment will be visible to other participants. Your mobile number is kept private.</p>
+    <button class="submit" id="submit" type="submit" disabled><span class="spin" aria-hidden="true"></span><span id="submit-text">Submit feedback</span></button>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+  </form>
+
+  <div class="dash-head">
+    <h2>Live results</h2>
+    <span class="live" id="live"><span class="dot"></span><span id="live-text">Connecting…</span></span>
+  </div>
+
+  <div class="tiles">
+    <div class="card tile"><div class="k">Average rating</div><div class="v" id="avg">–</div></div>
+    <div class="card tile"><div class="k">Responses</div><div class="v" id="total">0</div></div>
+  </div>
+  <div class="card"><div class="dist" id="dist" aria-label="Rating distribution"></div></div>
+
+  <div class="filters" id="filters" role="group" aria-label="Filter comments by rating"></div>
+  <div class="feed" id="feed" aria-live="polite"></div>
+  <button class="more" id="more" type="button" hidden>Load more</button>
+</div>
+
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)};
+var PAGE=20;
+var STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><polygon class="star" points="12,2 15.1,8.6 22,9.4 16.9,14.2 18.2,21.2 12,17.7 5.8,21.2 7.1,14.2 2,9.4 8.9,8.6"/></svg>';
+var LABELS=['','Poor','Fair','Good','Very good','Excellent'];
+
+var db=null,user=null,uid=null,isAdmin=false,busy=false;
+var F={rating:0,name:'',mobile:'',comment:'',touched:{},dup:false,hover:0};
+var S={items:[],phones:{},shown:PAGE,filter:0,fresh:{},known:null,sig:'',loaded:false};
+
+/* ---------- validation ---------- */
+function normMobile(v){var s=String(v).replace(/[\s\-()]/g,'');if(s.indexOf('+91')===0)s=s.slice(3);return s}
+function validate(){
+  var e={},n=F.name.trim(),m=normMobile(F.mobile),c=F.comment.trim();
+  if(!F.rating)e.rating='Please choose a rating from 1 to 5 stars.';
+  if(n.length<2)e.name='Please enter your name (at least 2 characters).';
+  else if(n.length>80)e.name='Name can be at most 80 characters.';
+  if(!/^[6-9]\d{9}$/.test(m))e.mobile='Enter a valid 10-digit Indian mobile number starting with 6–9 (+91 is optional).';
+  if(c.length<10)e.comment='Please write at least 10 characters.';
+  else if(c.length>300)e.comment='Feedback can be at most 300 characters.';
+  return e;
+}
+
+/* ---------- stars input ---------- */
+var starsEl=$('#stars'),starBtns=[];
+for(var i=1;i<=5;i++){(function(v){
+  var b=document.createElement('button');b.type='button';b.className='star-btn';b.setAttribute('role','radio');
+  b.setAttribute('aria-label',v+(v===1?' star':' stars')+' – '+LABELS[v]);b.innerHTML=STAR;
+  b.addEventListener('click',function(){setRating(v)});
+  b.addEventListener('mouseenter',function(){F.hover=v;paintStars()});
+  b.addEventListener('keydown',function(ev){
+    var k=ev.key,t=null;
+    if(k==='ArrowRight'||k==='ArrowUp')t=Math.min(5,(F.rating||0)+1);
+    else if(k==='ArrowLeft'||k==='ArrowDown')t=Math.max(1,(F.rating||2)-1);
+    else if(k==='Home')t=1;else if(k==='End')t=5;
+    if(t){ev.preventDefault();setRating(t);starBtns[t-1].focus()}
+  });
+  b.addEventListener('blur',function(){setTimeout(function(){if(!starsEl.contains(document.activeElement)){F.touched.rating=true;updateUI()}},0)});
+  starsEl.appendChild(b);starBtns.push(b);
+})(i)}
+starsEl.addEventListener('mouseleave',function(){F.hover=0;paintStars()});
+function setRating(v){F.rating=v;F.touched.rating=true;paintStars();updateUI()}
+function paintStars(){
+  var shown=F.hover||F.rating;
+  starBtns.forEach(function(b,i){
+    b.classList.toggle('on',i<shown);
+    b.setAttribute('aria-checked',String(F.rating===i+1));
+    b.tabIndex=(F.rating?F.rating===i+1:i===0)?0:-1;
+  });
+  $('#rate-text').textContent=shown?shown+' / 5 – '+LABELS[shown]:'';
+}
+
+/* ---------- form UI ---------- */
+function updateUI(){
+  var e=validate(),t=F.touched;
+  function show(k,id,input){
+    var msg=(t[k]&&e[k])||'';
+    if(k==='mobile'&&F.dup)msg='You have already submitted feedback';
+    $('#err-'+k).textContent=msg;
+    if(input)input.classList.toggle('invalid',!!msg);
+  }
+  show('rating','rating');show('name','name',$('#name'));show('mobile','mobile',$('#mobile'));show('comment','comment',$('#comment'));
+  $('#count').textContent=F.comment.length+' / 300';
+  var btn=$('#submit');
+  btn.disabled=busy||!db||Object.keys(e).length>0||F.dup;
+  btn.classList.toggle('busy',busy);
+  $('#submit-text').textContent=busy?'Submitting…':'Submit feedback';
+}
+[['name','name'],['mobile','mobile'],['comment','comment']].forEach(function(p){
+  var el=$('#'+p[0]);
+  el.addEventListener('input',function(){F[p[1]]=el.value;if(p[0]==='mobile')F.dup=false;updateUI()});
+  el.addEventListener('blur',function(){F.touched[p[1]]=true;updateUI()});
+});
+function status(kind,msg){var s=$('#status');s.className='status'+(kind?' '+kind:'');s.textContent=msg||''}
+
+$('#form').addEventListener('submit',async function(ev){
+  ev.preventDefault();
+  if(busy||!db||Object.keys(validate()).length)return;
+  busy=true;status('');updateUI();
+  try{
+    if(!uid)throw new Error('no-id');
+    var mobile=normMobile(F.mobile),name=F.name.trim(),comment=F.comment.trim(),rating=F.rating;
+    /* private mobile record: readable only by this participant and the facilitator */
+    var pref=db.doc('phones/'+uid),ps=await pref.get(),entries={},fid=null;
+    if(ps.exists&&ps.data()&&ps.data().entries)entries=Object.assign({},ps.data().entries);
+    /* repeat check uses only this participant's own record, so no one can look up another person's number */
+    var mine=Object.keys(entries).filter(function(k){return entries[k]&&entries[k].mobile===mobile});
+    for(var i=0;i<mine.length;i++){
+      if((await db.doc('feedback/'+mine[i]).get()).exists){F.dup=true;F.touched.mobile=true;return}
+      fid=mine[i];
+    }
+    if(!fid)fid=db.collection('feedback').doc().id;
+    entries[fid]={mobile:mobile,name:name,at:Date.now()};
+    await pref.set({entries:entries});
+    await db.doc('feedback/'+fid).set({rating:rating,name:name,comment:comment,createdAt:Date.now()});
+    F={rating:0,name:'',mobile:'',comment:'',touched:{},dup:false,hover:0};
+    $('#name').value='';$('#mobile').value='';$('#comment').value='';
+    paintStars();
+    status('ok','Thank you! Your feedback has been received and is now on the dashboard below.');
+    refresh();
+  }catch(err){
+    status('bad','Sorry, we couldn\'t send your feedback. Your entries are kept — please check your connection and try again.');
+  }finally{busy=false;updateUI()}
+});
+
+/* ---------- dashboard ---------- */
+function rel(ts){
+  var s=Math.max(0,(Date.now()-ts)/1000);
+  if(s<45)return 'just now';
+  var m=Math.round(s/60);if(m<60)return m+' min ago';
+  var h=Math.round(m/60);if(h<24)return h+' hr ago';
+  var d=Math.round(h/24);return d+(d===1?' day ago':' days ago');
+}
+function miniStars(n){
+  var w=document.createElement('span');w.className='mini';w.setAttribute('role','img');w.setAttribute('aria-label',n+' out of 5 stars');
+  for(var i=1;i<=5;i++){var s=document.createElement('span');s.innerHTML=STAR;s.firstChild.parentNode.className=i<=n?'on':'';w.appendChild(s)}
+  return w;
+}
+function apply(docs){
+  var items=[];
+  docs.forEach(function(d){
+    var x=d.data&&d.data();if(!x)return;
+    var r=Number(x.rating);
+    if(!(r>=1&&r<=5)||typeof x.name!=='string'||typeof x.comment!=='string')return;
+    items.push({id:d.id,rating:Math.round(r),name:x.name,comment:x.comment,at:Number(x.createdAt)||0});
+  });
+  items.sort(function(a,b){return b.at-a.at});
+  var sig=items.map(function(i){return i.id}).join(',');
+  if(S.loaded&&sig===S.sig)return;
+  if(S.known){items.forEach(function(i){if(!S.known[i.id])S.fresh[i.id]=Date.now()})}
+  S.known={};items.forEach(function(i){S.known[i.id]=1});
+  S.items=items;S.sig=sig;S.loaded=true;
+  setLive(true);render();
+}
+function setLive(on,txt){$('#live').classList.toggle('on',on);$('#live-text').textContent=txt||(on?'Live':'Offline')}
+
+function render(){
+  var items=S.items,total=items.length,counts=[0,0,0,0,0,0],sum=0;
+  items.forEach(function(i){counts[i.rating]++;sum+=i.rating});
+  var avg=$('#avg');avg.textContent='';
+  if(total){avg.append((sum/total).toFixed(1)+' ');var sm=document.createElement('small');sm.textContent='/ 5';avg.appendChild(sm)}else avg.textContent='–';
+  $('#total').textContent=total;
+
+  var dist=$('#dist');dist.textContent='';
+  for(var r=5;r>=1;r--){
+    var pct=total?Math.round(counts[r]/total*100):0,row=document.createElement('div');row.className='drow';
+    var a=document.createElement('span');a.textContent=r+' ★';
+    var bar=document.createElement('div');bar.className='bar';var fill=document.createElement('i');fill.style.width=(total?counts[r]/total*100:0)+'%';bar.appendChild(fill);
+    var c=document.createElement('span');c.textContent=counts[r]+' ('+pct+'%)';
+    row.appendChild(a);row.appendChild(bar);row.appendChild(c);dist.appendChild(row);
+  }
+
+  var fl=$('#filters');fl.textContent='';
+  [0,5,4,3,2,1].forEach(function(r){
+    var b=document.createElement('button');b.type='button';b.className='chip';b.setAttribute('aria-pressed',String(S.filter===r));
+    b.textContent=(r?r+' ★':'All')+' ('+(r?counts[r]:total)+')';
+    b.addEventListener('click',function(){S.filter=r;S.shown=PAGE;render()});
+    fl.appendChild(b);
+  });
+  fl.hidden=!total;
+
+  var list=S.filter?items.filter(function(i){return i.rating===S.filter}):items;
+  var feed=$('#feed');feed.textContent='';
+  if(!S.loaded){var l=document.createElement('div');l.className='empty';l.textContent=db?'Loading feedback…':'Connecting…';feed.appendChild(l)}
+  else if(!total){var e=document.createElement('div');e.className='empty';e.textContent='No feedback yet — be the first!';feed.appendChild(e)}
+  else if(!list.length){var e2=document.createElement('div');e2.className='empty';e2.textContent='No feedback with this rating yet.';feed.appendChild(e2)}
+  var now=Date.now(),uses={};
+  if(isAdmin)items.forEach(function(i){var m=S.phones[i.id];if(m)uses[m]=(uses[m]||0)+1});
+  list.slice(0,S.shown).forEach(function(it){
+    var card=document.createElement('article');card.className='fb';
+    var born=S.fresh[it.id];
+    if(born&&now-born<6000){card.classList.add('fresh');card.style.animationDelay='-'+(now-born)+'ms'}
+    var top=document.createElement('div');top.className='fb-top';
+    top.appendChild(miniStars(it.rating));
+    var nm=document.createElement('span');nm.className='fb-name';nm.textContent=it.name;top.appendChild(nm);
+    var tm=document.createElement('span');tm.className='fb-time';tm.dataset.ts=it.at;tm.textContent=it.at?rel(it.at):'';top.appendChild(tm);
+    card.appendChild(top);
+    var p=document.createElement('p');p.className='fb-text';p.textContent=it.comment;card.appendChild(p);
+    if(isAdmin&&S.phones[it.id]){var ph=document.createElement('span');ph.className='fb-phone';ph.textContent='Facilitator only · '+S.phones[it.id]+(uses[S.phones[it.id]]>1?' · Same number used more than once':'');card.appendChild(ph)}
+    feed.appendChild(card);
+  });
+  var more=$('#more');more.hidden=list.length<=S.shown;
+  more.textContent='Load more ('+Math.min(PAGE,list.length-S.shown)+' of '+(list.length-S.shown)+' remaining)';
+}
+$('#more').addEventListener('click',function(){S.shown+=PAGE;render()});
+setInterval(function(){
+  document.querySelectorAll('.fb-time').forEach(function(el){var t=Number(el.dataset.ts);if(t)el.textContent=rel(t)});
+},20000);
+
+/* ---------- data ---------- */
+var query=null;
+async function refresh(){
+  if(!query||document.hidden)return;
+  try{var s=await query.get();if(!s.metadata.fromCache||!S.loaded)apply(s.docs)}catch(e){}
+}
+function banner(msg){var b=$('#banner');b.textContent=msg;b.style.display='block'}
+async function init(){
+  render();paintStars();updateUI();
+  try{if(window.claude&&claude.use){db=await claude.use('db');user=await claude.use('user')}}catch(e){}
+  if(!db){banner('Live data is unavailable in this view. Please open the page while signed in to submit feedback and see results.');setLive(false,'Offline');updateUI();return}
+  try{uid=user&&await user.id()}catch(e){}
+  try{isAdmin=!!(user&&user.canEdit&&await user.canEdit())}catch(e){}
+  updateUI();
+  query=db.collection('feedback').orderBy('createdAt','desc').limit(1000);
+  var timer=setTimeout(function(){if(!S.loaded)setLive(false,'Reconnecting…')},10000);
+  query.onSnapshot(function(s){clearTimeout(timer);apply(s.docs)},function(){clearTimeout(timer);setLive(false,'Offline')});
+  setInterval(refresh,5000);   /* polling backstop: updates within 5 s even without the realtime stream */
+  if(isAdmin){
+    db.collection('phones').onSnapshot(function(s){
+      var m={};s.docs.forEach(function(d){var en=d.data()&&d.data().entries;if(en)Object.keys(en).forEach(function(k){if(en[k]&&en[k].mobile)m[k]=String(en[k].mobile)})});
+      S.phones=m;render();
+    },function(){});
+  }
+}
+init();
+})();
+</script>
+</body>
+</html>
