@@ -18,4 +18,8 @@ This repository is a copy of the page. Changes merged here do not update the art
 
 The form collects names and mobile numbers. Never commit responses, exports or screenshots that contain participant details to this repository.
 
-The rule that lets only the facilitator read the stored mobile numbers belongs to the artifact's database settings and is not part of `index.html`. Anyone reusing this page with another database must set up that rule again.
+Access to the stored mobile numbers is controlled by the artifact's database rules, which are not part of `index.html`. Participants can read only their own record (`phones/<their id>`), and the facilitator can read them all. Anyone reusing this page with another database must set up those rules again.
+
+## Repeat submissions
+
+The form blocks a second response with the same mobile number from the same Claude account. It cannot block the same number used from a different account, because that check would need participants' browsers to read other people's records. Instead, the facilitator sees "Same number used more than once" on those responses.
